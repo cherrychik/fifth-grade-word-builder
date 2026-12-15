@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  DISTRACTOR_COUNT,
+  isCorrectOrder,
+  makeTiles,
+  parseBulkLines,
+  splitSentence,
+} from "@/lib/sentence-builder";
+
+describe("sentence builder", () => {
+  it("splits a sentence into words and keeps the ending mark apart", () => {
+    expect(splitSentence("Where are you  from?")).toEqual({
+      words: ["Where", "are", "you", "from"],
+      ending: "?",
+    });
+  });
+
+  it("offers every word of the sentence plus extra words that are not in it", () => {
+    const tiles = makeTiles("I like apples.", ["She can swim fast.", "Do you like pizza?"]);
+    const words = tiles.map((t) => t.word);
+    expect(words).toHaveLength(3 + DISTRACTOR_COUNT);
+    for (const w of ["I", "like", "apples"]) expect(words).toContain(w);
+    const extras = words.filter((w) => !["I", "like", "apples"].includes(w));
+    expect(extras).toHaveLength(DISTRACTOR_COUNT);
+    for (const w of extras) expect(["She", "can", "swim", "fast", "Do", "you", "pizza"]).toContain(w);
+  });
+
+  it("accepts only the exact word order", () => {
+    expect(isCorrectOrder(["I", "like", "apples"], "I like apples.")).toBe(true);
+    expect(isCorrectOrder(["like", "I", "apples"], "I like apples.")).toBe(false);
+    expect(isCorrectOrder(["I", "like"], "I like apples.")).toBe(false);
+  });
+
+  it("reads teacher lines as English | Korean and skips empty lines", () => {
+    expect(parseBulkLines("I am from Korea. | 나는 한국에서 왔어.\n\nNice to meet you.")).toEqual([
+      { english: "I am from Korea.", korean: "나는 한국에서 왔어." },
+      { english: "Nice to meet you.", korean: "" },
+    ]);
+  });
+});

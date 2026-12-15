@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Sentence-building rules (splitting, word choices, answer check, teacher bulk parsing) live in `src/lib/sentence-builder.ts` as pure functions with tests in `src/test/`; UI never re-implements them. Why: one tested source for what counts as a correct answer.
+- Word choices are generated in event handlers, never during render. Why: random order during SSR causes hydration mismatches.
+- Built-in grade sentences are a fixed set in `src/lib/general-sentences.ts`, grouped by sentence frame; teacher-entered units and sentences live in the database. Why: only teacher content grows.
+- Units/sentences are public-read; every write goes through a server function in `src/lib/teacher.functions.ts` that calls `requireTeacher()` (encrypted session cookie set after the shared `TEACHER_PASSWORD` check) before using the service-role client. Why: no accounts, so the session check is the only write guard.
+- The selected grade is URL search state (`grade`, parsed by `parseGradeSearch`). Why: shareable links and no hydration issues.
