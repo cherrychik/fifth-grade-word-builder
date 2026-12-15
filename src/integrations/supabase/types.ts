@@ -53,6 +53,7 @@ export type Database = {
       units: {
         Row: {
           created_at: string
+          grade: number
           id: string
           sort_order: number
           title: string
@@ -60,12 +61,14 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          grade?: number
           id?: string
           sort_order?: number
           title: string
         }
         Update: {
           created_at?: string
+          grade?: number
           id?: string
           sort_order?: number
           title?: string
