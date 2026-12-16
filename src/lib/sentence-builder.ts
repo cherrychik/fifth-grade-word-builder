@@ -57,15 +57,14 @@ export function isCorrectOrder(pickedWords: string[], english: string): boolean 
   return pickedWords.join(" ") === splitSentence(english).words.join(" ");
 }
 
-/** Typed text reduced to what is compared: lower case, plain apostrophes, single spaces, no ending marks. */
+/** Text as compared: plain apostrophes, no spaces at the ends, single spaces between words. */
 function normalizeTyped(text: string): string {
-  const plain = text.replace(/[\u2018\u2019`]/g, "'");
-  return splitSentence(plain).words.join(" ").toLowerCase();
+  return text.replace(/[\u2018\u2019`]/g, "'").trim().replace(/\s+/g, " ");
 }
 
 /**
- * True when a typed sentence spells every word of the sentence in order.
- * Capital letters, extra spaces and the ending mark do not count.
+ * True when a typed sentence is written exactly like the sentence:
+ * spelling, capital letters and the ending mark all count. Only extra spaces do not.
  */
 export function isCorrectTyping(typed: string, english: string): boolean {
   const answer = normalizeTyped(english);

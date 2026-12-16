@@ -311,7 +311,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
           <p role="status" className="mt-5 min-h-7 text-lg font-bold">
             {status === "correct" ? <span className="text-success">정답이에요! 멋져요!</span> : null}
             {status === "wrong" ? (
-              <span className="text-destructive">아쉬워요, 철자를 다시 살펴볼까요?</span>
+              <span className="text-destructive">아쉬워요, 철자와 대문자, 마침표·물음표를 다시 살펴볼까요?</span>
             ) : null}
           </p>
           <div className="mt-3 flex flex-wrap gap-3">

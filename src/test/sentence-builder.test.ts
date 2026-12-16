@@ -34,12 +34,14 @@ describe("sentence builder", () => {
     expect(isCorrectOrder(["I", "like"], "I like apples.")).toBe(false);
   });
 
-  it("accepts a typed sentence when the spelling is right, whatever the capitals or ending mark", () => {
+  it("accepts a typed sentence only when spelling, capital letters and the ending mark are all the same", () => {
     expect(isCorrectTyping("Where are you from?", "Where are you from?")).toBe(true);
-    expect(isCorrectTyping("  where are  you from ", "Where are you from?")).toBe(true);
-    expect(isCorrectTyping("I\u2019m happy", "I'm happy.")).toBe(true);
+    expect(isCorrectTyping("  Where are  you from? ", "Where are you from?")).toBe(true);
+    expect(isCorrectTyping("I\u2019m happy.", "I'm happy.")).toBe(true);
+    expect(isCorrectTyping("where are you from?", "Where are you from?")).toBe(false);
+    expect(isCorrectTyping("Where are you from", "Where are you from?")).toBe(false);
+    expect(isCorrectTyping("Where are you from.", "Where are you from?")).toBe(false);
     expect(isCorrectTyping("Where are you form?", "Where are you from?")).toBe(false);
-    expect(isCorrectTyping("Where are you?", "Where are you from?")).toBe(false);
     expect(isCorrectTyping("", "Where are you from?")).toBe(false);
   });
 
