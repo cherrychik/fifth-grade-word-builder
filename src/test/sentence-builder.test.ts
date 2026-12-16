@@ -6,6 +6,7 @@ import {
   makeTiles,
   parseBulkLines,
   splitSentence,
+  wordIndexAt,
 } from "@/lib/sentence-builder";
 
 describe("sentence builder", () => {
@@ -37,5 +38,13 @@ describe("sentence builder", () => {
       { english: "I am from Korea.", korean: "나는 한국에서 왔어." },
       { english: "Nice to meet you.", korean: "" },
     ]);
+  });
+
+  it("finds the word being read aloud from its position in the sentence", () => {
+    const sentence = "I like apples.";
+    expect(wordIndexAt(sentence, 0)).toBe(0);
+    expect(wordIndexAt(sentence, 2)).toBe(1);
+    expect(wordIndexAt(sentence, 5)).toBe(1);
+    expect(wordIndexAt(sentence, 7)).toBe(2);
   });
 });

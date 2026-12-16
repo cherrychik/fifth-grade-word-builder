@@ -67,3 +67,12 @@ export function parseBulkLines(text: string): SentenceItem[] {
     })
     .filter((item) => item.english.length > 0);
 }
+
+/**
+ * Which word of the sentence holds the character at charIndex, counting from 0.
+ * Used to mark the word being read aloud.
+ */
+export function wordIndexAt(english: string, charIndex: number): number {
+  const before = english.slice(0, Math.max(0, charIndex) + 1).trim();
+  return before ? before.split(/\s+/).length - 1 : 0;
+}

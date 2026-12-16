@@ -7,6 +7,7 @@ import {
   isCorrectOrder,
   makeTiles,
   splitSentence,
+  wordIndexAt,
   type SentenceItem,
   type Tile,
 } from "@/lib/sentence-builder";
@@ -18,12 +19,41 @@ type Status = "idle" | "correct" | "wrong";
 const bigButton =
   "chunky inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3 font-display text-xl disabled:pointer-events-none disabled:opacity-50";
 
-function speak(text: string) {
+/** Reads the text aloud and reports which word is being read (-1 when finished). */
+function speak(text: string, onWord?: (wordIndex: number) => void) {
   if (!("speechSynthesis" in window)) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "en-US";
   utterance.rate = 0.85;
+  if (onWord) {
+    // Some voices never report word positions, so words are also marked by an
+    // estimated pace until the first real report arrives.
+    const words = text.split(" ");
+    let timers: number[] = [];
+    const stopTimers = () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      timers = [];
+    };
+    utterance.onstart = () => {
+      let at = 0;
+      words.forEach((word, i) => {
+        timers.push(window.setTimeout(() => onWord(i), at));
+        at += (word.length * 70 + 180) / utterance.rate;
+      });
+    };
+    utterance.onboundary = (event) => {
+      if (event.name && event.name !== "word") return;
+      stopTimers();
+      onWord(wordIndexAt(text, event.charIndex));
+    };
+    const finish = () => {
+      stopTimers();
+      onWord(-1);
+    };
+    utterance.onend = finish;
+    utterance.onerror = finish;
+  }
   window.speechSynthesis.speak(utterance);
 }
 
@@ -36,6 +66,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
   const [firstTry, setFirstTry] = useState(true);
   const [score, setScore] = useState(0);
   const [wrongCount, setWrongCount] = useState(0);
+  const [spokenWord, setSpokenWord] = useState(-1);
 
   const current = sentences[index];
   if (!current) {
@@ -48,11 +79,14 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
 
   const total = sentences.length;
   const { ending } = splitSentence(current.english);
+  const spokenText = current.english.trim().replace(/\s+/g, " ");
   const pickedTiles = picked.flatMap((id) => tiles.find((t) => t.id === id) ?? []);
   const bank = tiles.filter((t) => !picked.includes(t.id));
 
   function startBuild() {
     if (!current) return;
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    setSpokenWord(-1);
     const others = sentences.filter((_, i) => i !== index).map((s) => s.english);
     setTiles(makeTiles(current.english, others));
     setPicked([]);
@@ -131,13 +165,17 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
             </p>
           ) : null}
           <p lang="en" className="mt-5 text-3xl font-extrabold leading-snug sm:text-5xl">
-            {current.english}
+            {spokenText.split(" ").map((word, i) => (
+              <span key={i} className={cn("transition-colors", i === spokenWord && "text-destructive")}>
+                {word}{" "}
+              </span>
+            ))}
           </p>
           {current.korean ? <p className="mt-3 text-xl text-muted-foreground">{current.korean}</p> : null}
           <div className="mt-8 flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={() => speak(current.english)}
+              onClick={() => speak(spokenText, setSpokenWord)}
               className={cn(bigButton, "border-2 border-border bg-sky text-foreground")}
             >
               <Volume2 className="size-5" /> 듣기
