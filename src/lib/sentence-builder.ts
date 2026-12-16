@@ -90,3 +90,13 @@ export function wordIndexAt(english: string, charIndex: number): number {
   const before = english.slice(0, Math.max(0, charIndex) + 1).trim();
   return before ? before.split(/\s+/).length - 1 : 0;
 }
+
+/** The list with the item at `from` moved to position `to`; unchanged when either is out of range. */
+export function moveItem<T>(items: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return items;
+  const result = [...items];
+  const [moved] = result.splice(from, 1);
+  if (moved === undefined) return items;
+  result.splice(to, 0, moved);
+  return result;
+}

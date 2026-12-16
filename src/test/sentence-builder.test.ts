@@ -5,6 +5,7 @@ import {
   isCorrectOrder,
   isCorrectTyping,
   makeTiles,
+  moveItem,
   parseBulkLines,
   splitSentence,
   wordIndexAt,
@@ -58,5 +59,11 @@ describe("sentence builder", () => {
     expect(wordIndexAt(sentence, 2)).toBe(1);
     expect(wordIndexAt(sentence, 5)).toBe(1);
     expect(wordIndexAt(sentence, 7)).toBe(2);
+  });
+
+  it("moves a chosen word to a new place and keeps the others in order", () => {
+    expect(moveItem(["are", "Where", "you", "from"], 1, 0)).toEqual(["Where", "are", "you", "from"]);
+    expect(moveItem(["Where", "are", "you", "from"], 0, 3)).toEqual(["are", "you", "from", "Where"]);
+    expect(moveItem(["a", "b"], 0, 5)).toEqual(["a", "b"]);
   });
 });

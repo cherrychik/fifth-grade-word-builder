@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { Check, Keyboard, RotateCcw, Volume2 } from "lucide-react";
-import { useState, type PointerEvent } from "react";
+import { useRef, useState, type PointerEvent } from "react";
 
 import { Switch } from "@/components/ui/switch";
 import {
   isCorrectOrder,
   isCorrectTyping,
   makeTiles,
+  moveItem,
   splitSentence,
   wordIndexAt,
   type SentenceItem,
@@ -95,6 +96,9 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
   const [wrongCount, setWrongCount] = useState(0);
   const [spokenWord, setSpokenWord] = useState(-1);
   const [readWords, setReadWords] = useState(false);
+  // The chosen word being pressed or dragged to a new place.
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const drag = useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null);
 
   const current = sentences[index];
   if (!current) {
@@ -137,6 +141,51 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
     setStatus("wrong");
     setMissed((list) => (list.includes(index) ? list : [...list, index]));
     setWrongCount((c) => c + 1);
+  }
+
+  function tileIdAt(target: EventTarget): string | null {
+    if (!(target instanceof Element)) return null;
+    return target.closest("[data-tile-id]")?.getAttribute("data-tile-id") ?? null;
+  }
+
+  function startDrag(event: PointerEvent<HTMLElement>) {
+    if (status === "correct") return;
+    const id = tileIdAt(event.target);
+    drag.current = id ? { id, x: event.clientX, y: event.clientY, moved: false } : null;
+  }
+
+  /** While a chosen word is dragged, it takes the place of the word under the pointer. */
+  function moveDrag(event: PointerEvent<HTMLElement>) {
+    const state = drag.current;
+    if (!state) return;
+    if (!state.moved) {
+      if (Math.hypot(event.clientX - state.x, event.clientY - state.y) < 8) return;
+      state.moved = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      setDraggingId(state.id);
+      setStatus("idle");
+    }
+    const from = picked.indexOf(state.id);
+    for (const element of event.currentTarget.querySelectorAll("[data-tile-id]")) {
+      const id = element.getAttribute("data-tile-id");
+      if (!id || id === state.id) continue;
+      const box = element.getBoundingClientRect();
+      if (event.clientY < box.top || event.clientY > box.bottom) continue;
+      if (event.clientX < box.left || event.clientX > box.right) continue;
+      const to = picked.indexOf(id);
+      // Swap only once the pointer passes the middle, so words of different widths do not flicker.
+      const middle = box.left + box.width / 2;
+      const passed = to > from ? event.clientX > middle : event.clientX < middle;
+      if (from >= 0 && to >= 0 && passed) setPicked(moveItem(picked, from, to));
+      return;
+    }
+  }
+
+  function endDrag() {
+    setDraggingId(null);
+    // A drag must not also count as a tap that removes the word.
+    if (drag.current?.moved) window.setTimeout(() => (drag.current = null), 0);
+    else drag.current = null;
   }
 
   function startTyping() {
@@ -383,6 +432,10 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
           <div
             key={wrongCount}
             aria-label="내가 만든 문장"
+            onPointerDown={startDrag}
+            onPointerMove={moveDrag}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
             className={cn(
               "mt-5 flex min-h-20 flex-wrap items-center gap-2 rounded-2xl border-2 border-dashed p-3",
               status === "correct" && "border-success bg-success/10",
@@ -398,12 +451,18 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
                 key={tile.id}
                 type="button"
                 lang="en"
+                data-tile-id={tile.id}
                 disabled={status === "correct"}
                 onClick={() => {
+                  if (drag.current?.moved) return;
                   setPicked((p) => p.filter((id) => id !== tile.id));
                   setStatus("idle");
                 }}
-                className="chunky rounded-xl border-2 border-foreground/15 bg-secondary px-4 py-2 text-xl font-extrabold text-secondary-foreground"
+                className={cn(
+                  "chunky touch-none select-none rounded-xl border-2 border-foreground/15 bg-secondary px-4 py-2 text-xl font-extrabold text-secondary-foreground",
+                  status !== "correct" && "cursor-grab",
+                  draggingId === tile.id && "z-10 scale-110 cursor-grabbing border-primary ring-3 ring-ring",
+                )}
               >
                 {tile.word}
               </button>
@@ -412,6 +471,12 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
               <span className="text-2xl font-extrabold text-muted-foreground">{ending}</span>
             ) : null}
           </div>
+
+          {pickedTiles.length > 1 && status !== "correct" ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              단어를 끌어서 순서를 바꿀 수 있어요. 누르면 다시 빠져요.
+            </p>
+          ) : null}
 
           <div aria-label="단어 선택지" className="mt-6 flex min-h-14 flex-wrap gap-2">
             {bank.map((tile) => (
