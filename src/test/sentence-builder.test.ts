@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DISTRACTOR_COUNT,
   isCorrectOrder,
+  isCorrectTyping,
   makeTiles,
   parseBulkLines,
   splitSentence,
@@ -31,6 +32,15 @@ describe("sentence builder", () => {
     expect(isCorrectOrder(["I", "like", "apples"], "I like apples.")).toBe(true);
     expect(isCorrectOrder(["like", "I", "apples"], "I like apples.")).toBe(false);
     expect(isCorrectOrder(["I", "like"], "I like apples.")).toBe(false);
+  });
+
+  it("accepts a typed sentence when the spelling is right, whatever the capitals or ending mark", () => {
+    expect(isCorrectTyping("Where are you from?", "Where are you from?")).toBe(true);
+    expect(isCorrectTyping("  where are  you from ", "Where are you from?")).toBe(true);
+    expect(isCorrectTyping("I\u2019m happy", "I'm happy.")).toBe(true);
+    expect(isCorrectTyping("Where are you form?", "Where are you from?")).toBe(false);
+    expect(isCorrectTyping("Where are you?", "Where are you from?")).toBe(false);
+    expect(isCorrectTyping("", "Where are you from?")).toBe(false);
   });
 
   it("reads teacher lines as English | Korean and skips empty lines", () => {

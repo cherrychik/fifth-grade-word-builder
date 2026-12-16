@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { Check, RotateCcw, Volume2 } from "lucide-react";
+import { Check, Keyboard, RotateCcw, Volume2 } from "lucide-react";
 import { useState, type PointerEvent } from "react";
 
 import { Switch } from "@/components/ui/switch";
 import {
   isCorrectOrder,
+  isCorrectTyping,
   makeTiles,
   splitSentence,
   wordIndexAt,
@@ -13,7 +14,7 @@ import {
 } from "@/lib/sentence-builder";
 import { cn } from "@/lib/utils";
 
-type Phase = "learn" | "build" | "done";
+type Phase = "learn" | "build" | "type" | "done";
 type Status = "idle" | "correct" | "wrong";
 
 const bigButton =
@@ -77,6 +78,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
   const [phase, setPhase] = useState<Phase>("learn");
   const [tiles, setTiles] = useState<Tile[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
+  const [typed, setTyped] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   // Sentence numbers answered correctly, and those answered wrongly at least once.
   const [solved, setSolved] = useState<number[]>([]);
@@ -116,12 +118,34 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
     if (!current) return;
     if (isCorrectOrder(pickedTiles.map((t) => t.word), current.english)) {
       setStatus("correct");
+      speak(current.english);
+    } else {
+      markWrong();
+    }
+  }
+
+  function markWrong() {
+    setStatus("wrong");
+    setMissed((list) => (list.includes(index) ? list : [...list, index]));
+    setWrongCount((c) => c + 1);
+  }
+
+  function startTyping() {
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    setTyped("");
+    setStatus("idle");
+    setPhase("type");
+  }
+
+  /** A sentence counts as done only after it is typed correctly. */
+  function checkTyping() {
+    if (!current) return;
+    if (isCorrectTyping(typed, current.english)) {
+      setStatus("correct");
       setSolved((list) => (list.includes(index) ? list : [...list, index]));
       speak(current.english);
     } else {
-      setStatus("wrong");
-      setMissed((list) => (list.includes(index) ? list : [...list, index]));
-      setWrongCount((c) => c + 1);
+      markWrong();
     }
   }
 
@@ -245,10 +269,83 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
             </button>
           </div>
         </div>
+      ) : phase === "type" ? (
+        <form
+          className="rounded-3xl border-2 border-border bg-card p-6 sm:p-10"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (status === "correct") next();
+            else if (typed.trim()) checkTyping();
+          }}
+        >
+          <p className="inline-block rounded-full bg-sky px-4 py-1 font-display text-foreground">
+            3단계 · 자판으로 직접 쓰기
+          </p>
+          <p className="mt-5 text-2xl font-bold">
+            {current.korean || "방금 만든 문장을 자판으로 써 보세요."}
+          </p>
+          <input
+            key={wrongCount}
+            type="text"
+            lang="en"
+            aria-label="영어 문장 쓰기"
+            placeholder="여기에 영어로 써 보세요."
+            autoFocus
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            value={typed}
+            readOnly={status === "correct"}
+            onChange={(event) => {
+              setTyped(event.target.value);
+              setStatus("idle");
+            }}
+            className={cn(
+              "mt-5 w-full rounded-2xl border-2 px-4 py-4 text-2xl font-extrabold outline-hidden placeholder:text-base placeholder:font-normal placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring",
+              status === "correct" && "border-success bg-success/10",
+              status === "wrong" && "wiggle border-destructive bg-destructive/5",
+              status === "idle" && "border-border bg-background",
+            )}
+          />
+          <p role="status" className="mt-5 min-h-7 text-lg font-bold">
+            {status === "correct" ? <span className="text-success">정답이에요! 멋져요!</span> : null}
+            {status === "wrong" ? (
+              <span className="text-destructive">아쉬워요, 철자를 다시 살펴볼까요?</span>
+            ) : null}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            {status === "correct" ? (
+              <button type="submit" className={cn(bigButton, "bg-success text-success-foreground")}>
+                {index + 1 >= total ? "결과 보기" : "다음 문장"}
+              </button>
+            ) : (
+              <>
+                <button
+                  type="submit"
+                  disabled={typed.trim().length === 0}
+                  className={cn(bigButton, "bg-primary text-primary-foreground")}
+                >
+                  <Check className="size-5" /> 확인
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatus("idle");
+                    setPhase("learn");
+                  }}
+                  className={cn(bigButton, "border-2 border-border bg-card")}
+                >
+                  문장 다시 보기
+                </button>
+              </>
+            )}
+          </div>
+        </form>
       ) : (
         <div className="rounded-3xl border-2 border-border bg-card p-6 sm:p-10">
           <p className="inline-block rounded-full bg-accent px-4 py-1 font-display text-accent-foreground">
-            2단계 · 문장 만들기
+            2단계 · 단어로 문장 만들기
           </p>
           <label className="mt-4 flex w-fit cursor-pointer items-center gap-3 rounded-2xl border-2 border-border bg-background px-4 py-2 text-base font-bold">
             <Switch checked={readWords} onCheckedChange={setReadWords} />
@@ -320,8 +417,12 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
 
           <div className="mt-3 flex flex-wrap gap-3">
             {status === "correct" ? (
-              <button type="button" onClick={next} className={cn(bigButton, "bg-success text-success-foreground")}>
-                {index + 1 >= total ? "결과 보기" : "다음 문장"}
+              <button
+                type="button"
+                onClick={startTyping}
+                className={cn(bigButton, "bg-success text-success-foreground")}
+              >
+                <Keyboard className="size-5" /> 자판으로 써 보기
               </button>
             ) : (
               <>

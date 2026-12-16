@@ -57,6 +57,21 @@ export function isCorrectOrder(pickedWords: string[], english: string): boolean 
   return pickedWords.join(" ") === splitSentence(english).words.join(" ");
 }
 
+/** Typed text reduced to what is compared: lower case, plain apostrophes, single spaces, no ending marks. */
+function normalizeTyped(text: string): string {
+  const plain = text.replace(/[\u2018\u2019`]/g, "'");
+  return splitSentence(plain).words.join(" ").toLowerCase();
+}
+
+/**
+ * True when a typed sentence spells every word of the sentence in order.
+ * Capital letters, extra spaces and the ending mark do not count.
+ */
+export function isCorrectTyping(typed: string, english: string): boolean {
+  const answer = normalizeTyped(english);
+  return answer.length > 0 && normalizeTyped(typed) === answer;
+}
+
 /** Teacher bulk input: one sentence per line, "English | 우리말 뜻". */
 export function parseBulkLines(text: string): SentenceItem[] {
   return text
