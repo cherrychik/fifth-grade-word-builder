@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Check, RotateCcw, Volume2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState, type PointerEvent } from "react";
 
 import { Switch } from "@/components/ui/switch";
 import {
@@ -85,15 +85,6 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
   const [spokenWord, setSpokenWord] = useState(-1);
   const [readWords, setReadWords] = useState(false);
 
-  const currentDot = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    // Keeps the current number in view when the row of numbers scrolls sideways.
-    const dot = currentDot.current;
-    const row = dot?.parentElement;
-    if (!dot || !row || row.scrollWidth <= row.clientWidth) return;
-    row.scrollTo({ left: dot.offsetLeft - row.clientWidth / 2 + dot.clientWidth / 2, behavior: "smooth" });
-  }, [index]);
-
   const current = sentences[index];
   if (!current) {
     return (
@@ -142,6 +133,14 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
     setPhase("learn");
   }
 
+  /** Picks the sentence under the pointer, so the bar can be tapped or dragged along. */
+  function pickAt(event: PointerEvent<HTMLElement>) {
+    const box = event.currentTarget.getBoundingClientRect();
+    const ratio = (event.clientX - box.left) / box.width;
+    const target = Math.min(total - 1, Math.max(0, Math.floor(ratio * total)));
+    if (target !== index) goTo(target);
+  }
+
   function next() {
     if (index + 1 >= total) {
       setStatus("idle");
@@ -178,16 +177,17 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
 
   return (
     <section>
-      <div className="mb-4">
-        <p className="mb-2 flex items-baseline justify-between gap-3">
-          <span className="font-bold text-muted-foreground">번호를 눌러 문장을 골라 보세요.</span>
-          <span className="shrink-0 font-display text-lg text-muted-foreground">
-            {index + 1} / {total}
-          </span>
-        </p>
+      <div className="mb-4 flex items-center gap-3">
         <nav
           aria-label="문장 고르기"
-          className="relative flex gap-2 overflow-x-auto px-1 py-1.5 sm:flex-wrap sm:overflow-visible"
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            pickAt(event);
+          }}
+          onPointerMove={(event) => {
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) pickAt(event);
+          }}
+          className="flex h-10 flex-1 cursor-pointer touch-none items-center gap-0.5"
         >
           {sentences.map((_, i) => {
             const isCurrent = i === index;
@@ -195,25 +195,23 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
             return (
               <button
                 key={i}
-                ref={isCurrent ? currentDot : undefined}
                 type="button"
                 onClick={() => goTo(i)}
                 aria-label={`${i + 1}번 문장${isSolved ? " (맞힘)" : ""}`}
                 aria-current={isCurrent ? "step" : undefined}
+                title={`${i + 1}번`}
                 className={cn(
-                  "flex size-10 shrink-0 items-center justify-center rounded-full border-2 font-display text-base transition-transform",
-                  isCurrent
-                    ? "scale-110 border-primary bg-primary text-primary-foreground"
-                    : isSolved
-                      ? "border-success bg-success text-success-foreground"
-                      : "border-border bg-card text-muted-foreground hover:border-primary hover:text-foreground",
+                  "min-w-0 flex-1 cursor-pointer transition-all first:rounded-l-full last:rounded-r-full",
+                  isCurrent ? "h-6 rounded-sm bg-primary" : "h-3",
+                  !isCurrent && (isSolved ? "bg-success" : "bg-primary/20 hover:bg-primary/40"),
                 )}
-              >
-                {i + 1}
-              </button>
+              />
             );
           })}
         </nav>
+        <span className="shrink-0 font-display text-lg text-muted-foreground">
+          {index + 1} / {total}
+        </span>
       </div>
 
       {phase === "learn" ? (
