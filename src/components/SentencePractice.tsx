@@ -83,7 +83,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
   const [score, setScore] = useState(0);
   const [wrongCount, setWrongCount] = useState(0);
   const [spokenWord, setSpokenWord] = useState(-1);
-  const [readWords, setReadWords] = useState(true);
+  const [readWords, setReadWords] = useState(false);
 
   const current = sentences[index];
   if (!current) {
