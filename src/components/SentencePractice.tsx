@@ -3,6 +3,7 @@ import { Check, RotateCcw, Volume2 } from "lucide-react";
 import { useState } from "react";
 
 import { Progress } from "@/components/ui/progress";
+import { Switch } from "@/components/ui/switch";
 import {
   isCorrectOrder,
   makeTiles,
@@ -82,6 +83,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
   const [score, setScore] = useState(0);
   const [wrongCount, setWrongCount] = useState(0);
   const [spokenWord, setSpokenWord] = useState(-1);
+  const [readWords, setReadWords] = useState(true);
 
   const current = sentences[index];
   if (!current) {
@@ -205,6 +207,11 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
           <p className="inline-block rounded-full bg-accent px-4 py-1 font-display text-accent-foreground">
             2단계 · 문장 만들기
           </p>
+          <label className="mt-4 flex w-fit cursor-pointer items-center gap-3 rounded-2xl border-2 border-border bg-background px-4 py-2 text-base font-bold">
+            <Switch checked={readWords} onCheckedChange={setReadWords} />
+            <Volume2 className="size-5 shrink-0 text-muted-foreground" />
+            단어 누르면 읽어 주기
+          </label>
           <p className="mt-5 text-2xl font-bold">
             {current.korean || "방금 배운 문장을 만들어 보세요."}
           </p>
@@ -251,6 +258,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
                 disabled={status === "correct"}
                 onClick={() => {
                   setPicked((p) => [...p, tile.id]);
+                  if (readWords) speak(tile.word);
                   setStatus("idle");
                 }}
                 className="chunky rounded-xl border-2 border-foreground/15 bg-background px-4 py-2 text-xl font-extrabold disabled:opacity-50"
