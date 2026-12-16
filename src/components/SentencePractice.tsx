@@ -1,8 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Check, RotateCcw, Volume2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import {
   isCorrectOrder,
@@ -79,11 +78,21 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
   const [tiles, setTiles] = useState<Tile[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
   const [status, setStatus] = useState<Status>("idle");
-  const [firstTry, setFirstTry] = useState(true);
-  const [score, setScore] = useState(0);
+  // Sentence numbers answered correctly, and those answered wrongly at least once.
+  const [solved, setSolved] = useState<number[]>([]);
+  const [missed, setMissed] = useState<number[]>([]);
   const [wrongCount, setWrongCount] = useState(0);
   const [spokenWord, setSpokenWord] = useState(-1);
   const [readWords, setReadWords] = useState(false);
+
+  const currentDot = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    // Keeps the current number in view when the row of numbers scrolls sideways.
+    const dot = currentDot.current;
+    const row = dot?.parentElement;
+    if (!dot || !row || row.scrollWidth <= row.clientWidth) return;
+    row.scrollTo({ left: dot.offsetLeft - row.clientWidth / 2 + dot.clientWidth / 2, behavior: "smooth" });
+  }, [index]);
 
   const current = sentences[index];
   if (!current) {
@@ -95,6 +104,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
   }
 
   const total = sentences.length;
+  const score = solved.filter((i) => !missed.includes(i)).length;
   const { ending } = splitSentence(current.english);
   const spokenText = current.english.trim().replace(/\s+/g, " ");
   const pickedTiles = picked.flatMap((id) => tiles.find((t) => t.id === id) ?? []);
@@ -115,32 +125,36 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
     if (!current) return;
     if (isCorrectOrder(pickedTiles.map((t) => t.word), current.english)) {
       setStatus("correct");
-      if (firstTry) setScore((s) => s + 1);
+      setSolved((list) => (list.includes(index) ? list : [...list, index]));
       speak(current.english);
     } else {
       setStatus("wrong");
-      setFirstTry(false);
+      setMissed((list) => (list.includes(index) ? list : [...list, index]));
       setWrongCount((c) => c + 1);
     }
   }
 
-  function next() {
-    setFirstTry(true);
+  function goTo(target: number) {
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    setSpokenWord(-1);
     setStatus("idle");
+    setIndex(target);
+    setPhase("learn");
+  }
+
+  function next() {
     if (index + 1 >= total) {
+      setStatus("idle");
       setPhase("done");
     } else {
-      setIndex(index + 1);
-      setPhase("learn");
+      goTo(index + 1);
     }
   }
 
   function restart() {
-    setIndex(0);
-    setScore(0);
-    setFirstTry(true);
-    setStatus("idle");
-    setPhase("learn");
+    setSolved([]);
+    setMissed([]);
+    goTo(0);
   }
 
   if (phase === "done") {
@@ -164,11 +178,42 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
 
   return (
     <section>
-      <div className="mb-4 flex items-center gap-3">
-        <Progress value={(index / total) * 100} className="h-3 flex-1" />
-        <span className="shrink-0 font-display text-lg text-muted-foreground">
-          {index + 1} / {total}
-        </span>
+      <div className="mb-4">
+        <p className="mb-2 flex items-baseline justify-between gap-3">
+          <span className="font-bold text-muted-foreground">번호를 눌러 문장을 골라 보세요.</span>
+          <span className="shrink-0 font-display text-lg text-muted-foreground">
+            {index + 1} / {total}
+          </span>
+        </p>
+        <nav
+          aria-label="문장 고르기"
+          className="relative flex gap-2 overflow-x-auto px-1 py-1.5 sm:flex-wrap sm:overflow-visible"
+        >
+          {sentences.map((_, i) => {
+            const isCurrent = i === index;
+            const isSolved = solved.includes(i);
+            return (
+              <button
+                key={i}
+                ref={isCurrent ? currentDot : undefined}
+                type="button"
+                onClick={() => goTo(i)}
+                aria-label={`${i + 1}번 문장${isSolved ? " (맞힘)" : ""}`}
+                aria-current={isCurrent ? "step" : undefined}
+                className={cn(
+                  "flex size-10 shrink-0 items-center justify-center rounded-full border-2 font-display text-base transition-transform",
+                  isCurrent
+                    ? "scale-110 border-primary bg-primary text-primary-foreground"
+                    : isSolved
+                      ? "border-success bg-success text-success-foreground"
+                      : "border-border bg-card text-muted-foreground hover:border-primary hover:text-foreground",
+                )}
+              >
+                {i + 1}
+              </button>
+            );
+          })}
+        </nav>
       </div>
 
       {phase === "learn" ? (
