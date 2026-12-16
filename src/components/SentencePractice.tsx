@@ -23,6 +23,15 @@ const bigButton =
 /** How long the voice takes per unit of word length when it does not report word positions. */
 let estimatedPace = 1.1;
 
+/** Stops any reading in progress; a voice that fails to stop must never block the app. */
+function stopSpeech() {
+  try {
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  } catch {
+    // Nothing to stop.
+  }
+}
+
 /** Reads the text aloud and reports which word is being read (-1 when finished). */
 function speak(text: string, onWord?: (wordIndex: number) => void) {
   if (!("speechSynthesis" in window)) return;
@@ -105,7 +114,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
 
   function startBuild() {
     if (!current) return;
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    stopSpeech();
     setSpokenWord(-1);
     const others = sentences.filter((_, i) => i !== index).map((s) => s.english);
     setTiles(makeTiles(current.english, others));
@@ -131,7 +140,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
   }
 
   function startTyping() {
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    stopSpeech();
     setTyped("");
     setStatus("idle");
     setPhase("type");
@@ -141,6 +150,9 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
   function checkTyping() {
     if (!current) return;
     if (isCorrectTyping(typed, current.english)) {
+      // Close the on-screen keyboard first: while it is still composing a word,
+      // a phone can swallow the taps that follow.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       setStatus("correct");
       setSolved((list) => (list.includes(index) ? list : [...list, index]));
       speak(current.english);
@@ -150,7 +162,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
   }
 
   function goTo(target: number) {
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    stopSpeech();
     setSpokenWord(-1);
     setStatus("idle");
     setIndex(target);
@@ -274,8 +286,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
           className="rounded-3xl border-2 border-border bg-card p-6 sm:p-10"
           onSubmit={(event) => {
             event.preventDefault();
-            if (status === "correct") next();
-            else if (typed.trim()) checkTyping();
+            if (status !== "correct" && typed.trim()) checkTyping();
           }}
         >
           <p className="inline-block rounded-full bg-sky px-4 py-1 font-display text-foreground">
@@ -284,30 +295,38 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
           <p className="mt-5 text-2xl font-bold">
             {current.korean || "방금 만든 문장을 자판으로 써 보세요."}
           </p>
-          <input
-            key={wrongCount}
-            type="text"
-            lang="en"
-            aria-label="영어 문장 쓰기"
-            placeholder="여기에 영어로 써 보세요."
-            autoFocus
-            autoComplete="off"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            value={typed}
-            readOnly={status === "correct"}
-            onChange={(event) => {
-              setTyped(event.target.value);
-              setStatus("idle");
-            }}
-            className={cn(
-              "mt-5 w-full rounded-2xl border-2 px-4 py-4 text-2xl font-extrabold outline-hidden placeholder:text-base placeholder:font-normal placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring",
-              status === "correct" && "border-success bg-success/10",
-              status === "wrong" && "wiggle border-destructive bg-destructive/5",
-              status === "idle" && "border-border bg-background",
-            )}
-          />
+          {status === "correct" ? (
+            <p
+              lang="en"
+              aria-label="내가 쓴 문장"
+              className="mt-5 w-full rounded-2xl border-2 border-success bg-success/10 px-4 py-4 text-2xl font-extrabold"
+            >
+              {typed.trim()}
+            </p>
+          ) : (
+            <input
+              key={wrongCount}
+              type="text"
+              lang="en"
+              aria-label="영어 문장 쓰기"
+              placeholder="여기에 영어로 써 보세요."
+              autoFocus
+              autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              value={typed}
+              onChange={(event) => {
+                setTyped(event.target.value);
+                setStatus("idle");
+              }}
+              className={cn(
+                "mt-5 w-full rounded-2xl border-2 px-4 py-4 text-2xl font-extrabold outline-hidden placeholder:text-base placeholder:font-normal placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring",
+                status === "wrong" && "wiggle border-destructive bg-destructive/5",
+                status === "idle" && "border-border bg-background",
+              )}
+            />
+          )}
           <p role="status" className="mt-5 min-h-7 text-lg font-bold">
             {status === "correct" ? <span className="text-success">정답이에요! 멋져요!</span> : null}
             {status === "wrong" ? (
@@ -316,7 +335,12 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
           </p>
           <div className="mt-3 flex flex-wrap gap-3">
             {status === "correct" ? (
-              <button type="submit" className={cn(bigButton, "bg-success text-success-foreground")}>
+              <button
+                type="button"
+                ref={(button) => button?.focus({ preventScroll: true })}
+                onClick={next}
+                className={cn(bigButton, "bg-success text-success-foreground")}
+              >
                 {index + 1 >= total ? "결과 보기" : "다음 문장"}
               </button>
             ) : (
