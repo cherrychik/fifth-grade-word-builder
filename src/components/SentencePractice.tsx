@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { Check, Keyboard, RotateCcw, Volume2 } from "lucide-react";
-import { useRef, useState, type PointerEvent } from "react";
+import { Check, Keyboard, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 
 import { Switch } from "@/components/ui/switch";
 import {
   isCorrectOrder,
+  canSpeak,
   isCorrectTyping,
   makeTiles,
   moveItem,
@@ -20,6 +21,8 @@ type Status = "idle" | "correct" | "wrong";
 
 const bigButton =
   "chunky inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3 font-display text-xl disabled:pointer-events-none disabled:opacity-50";
+
+const MUTE_KEY = "fun-fun-english-muted";
 
 /** How long the voice takes per unit of word length when it does not report word positions. */
 let estimatedPace = 1.1;
@@ -96,6 +99,15 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
   const [wrongCount, setWrongCount] = useState(0);
   const [spokenWord, setSpokenWord] = useState(-1);
   const [readWords, setReadWords] = useState(false);
+  const [muted, setMuted] = useState(false);
+  // The mute choice is remembered on this device; it is read after the first render.
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(MUTE_KEY) === "1") setMuted(true);
+    } catch {
+      // Storage is unavailable; the sound simply starts on.
+    }
+  }, []);
   // The chosen word being pressed or dragged to a new place.
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const drag = useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null);
@@ -127,11 +139,25 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
     setPhase("build");
   }
 
+  function toggleMuted() {
+    const value = !muted;
+    setMuted(value);
+    if (value) {
+      stopSpeech();
+      setSpokenWord(-1);
+    }
+    try {
+      window.localStorage.setItem(MUTE_KEY, value ? "1" : "0");
+    } catch {
+      // The choice still holds for this visit.
+    }
+  }
+
   function check() {
     if (!current) return;
     if (isCorrectOrder(pickedTiles.map((t) => t.word), current.english)) {
       setStatus("correct");
-      speak(current.english);
+      if (canSpeak("sentence", muted)) speak(current.english);
     } else {
       markWrong();
     }
@@ -204,7 +230,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       setStatus("correct");
       setSolved((list) => (list.includes(index) ? list : [...list, index]));
-      speak(current.english);
+      if (canSpeak("sentence", muted)) speak(current.english);
     } else {
       markWrong();
     }
@@ -262,6 +288,22 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
 
   return (
     <section>
+      <div className="mb-1 flex justify-end">
+        <button
+          type="button"
+          onClick={toggleMuted}
+          aria-pressed={muted}
+          className={cn(
+            "inline-flex items-center gap-2 rounded-full border-2 px-4 py-1.5 text-sm font-bold transition-colors",
+            muted
+              ? "border-destructive/40 bg-destructive/10 text-destructive"
+              : "border-border bg-card text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+          {muted ? "소리 꺼짐" : "소리 켜짐"}
+        </button>
+      </div>
       <div className="mb-4 flex items-center gap-3">
         <nav
           aria-label="문장 고르기"
@@ -321,9 +363,10 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
             <button
               type="button"
               onClick={() => speak(spokenText, setSpokenWord)}
+              disabled={!canSpeak("sentence", muted)}
               className={cn(bigButton, "border-2 border-border bg-sky text-foreground")}
             >
-              <Volume2 className="size-5" /> 듣기
+              {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />} 듣기
             </button>
             <button type="button" onClick={startBuild} className={cn(bigButton, "bg-primary text-primary-foreground")}>
               문장 만들어 보기
@@ -425,6 +468,11 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
             <Volume2 className="size-5 shrink-0 text-muted-foreground" />
             단어 누르면 읽어 주기
           </label>
+          {muted ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              소리가 꺼져 있어도 이 스위치를 켜면 고른 단어는 읽어 줘요.
+            </p>
+          ) : null}
           <p className="mt-5 text-2xl font-bold">
             {current.korean || "방금 배운 문장을 만들어 보세요."}
           </p>
@@ -487,7 +535,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
                 disabled={status === "correct"}
                 onClick={() => {
                   setPicked((p) => [...p, tile.id]);
-                  if (readWords) speak(tile.word);
+                  if (readWords && canSpeak("word", muted)) speak(tile.word);
                   setStatus("idle");
                 }}
                 className="chunky rounded-xl border-2 border-foreground/15 bg-background px-4 py-2 text-xl font-extrabold disabled:opacity-50"

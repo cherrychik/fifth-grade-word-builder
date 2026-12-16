@@ -100,3 +100,11 @@ export function moveItem<T>(items: T[], from: number, to: number): T[] {
   result.splice(to, 0, moved);
   return result;
 }
+
+/**
+ * Whether a reading may play. Muting silences whole-sentence readings; the
+ * "read the word I tap" switch is a separate choice and keeps working.
+ */
+export function canSpeak(source: "sentence" | "word", muted: boolean): boolean {
+  return source === "word" || !muted;
+}

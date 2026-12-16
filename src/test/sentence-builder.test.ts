@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  canSpeak,
   DISTRACTOR_COUNT,
   isCorrectOrder,
   isCorrectTyping,
@@ -65,5 +66,12 @@ describe("sentence builder", () => {
     expect(moveItem(["are", "Where", "you", "from"], 1, 0)).toEqual(["Where", "are", "you", "from"]);
     expect(moveItem(["Where", "are", "you", "from"], 0, 3)).toEqual(["are", "you", "from", "Where"]);
     expect(moveItem(["a", "b"], 0, 5)).toEqual(["a", "b"]);
+  });
+
+  it("mutes sentence readings but still reads a tapped word", () => {
+    expect(canSpeak("sentence", true)).toBe(false);
+    expect(canSpeak("word", true)).toBe(true);
+    expect(canSpeak("sentence", false)).toBe(true);
+    expect(canSpeak("word", false)).toBe(true);
   });
 });
