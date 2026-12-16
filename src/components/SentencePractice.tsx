@@ -19,6 +19,9 @@ type Status = "idle" | "correct" | "wrong";
 const bigButton =
   "chunky inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3 font-display text-xl disabled:pointer-events-none disabled:opacity-50";
 
+/** How long the voice takes per unit of word length when it does not report word positions. */
+let estimatedPace = 1.1;
+
 /** Reads the text aloud and reports which word is being read (-1 when finished). */
 function speak(text: string, onWord?: (wordIndex: number) => void) {
   if (!("speechSynthesis" in window)) return;
@@ -28,22 +31,28 @@ function speak(text: string, onWord?: (wordIndex: number) => void) {
   utterance.rate = 0.85;
   if (onWord) {
     // Some voices never report word positions, so words are also marked by an
-    // estimated pace until the first real report arrives.
+    // estimated pace until the first real report arrives. The pace is kept a
+    // little ahead of the voice so the last word is always marked before the end.
     const words = text.split(" ");
+    const weights = words.map((word) => word.length * 55 + 60);
     let timers: number[] = [];
+    let startedAt = 0;
+    let reported = false;
     const stopTimers = () => {
       timers.forEach((t) => window.clearTimeout(t));
       timers = [];
     };
     utterance.onstart = () => {
+      startedAt = performance.now();
       let at = 0;
-      words.forEach((word, i) => {
+      weights.forEach((weight, i) => {
         timers.push(window.setTimeout(() => onWord(i), at));
-        at += (word.length * 70 + 180) / utterance.rate;
+        at += weight * estimatedPace;
       });
     };
     utterance.onboundary = (event) => {
       if (event.name && event.name !== "word") return;
+      reported = true;
       stopTimers();
       onWord(wordIndexAt(text, event.charIndex));
     };
@@ -51,7 +60,13 @@ function speak(text: string, onWord?: (wordIndex: number) => void) {
       stopTimers();
       onWord(-1);
     };
-    utterance.onend = finish;
+    utterance.onend = () => {
+      // Learn this device's real reading speed for the next estimate.
+      const elapsed = performance.now() - startedAt;
+      const total = weights.reduce((sum, w) => sum + w, 0);
+      if (!reported && startedAt > 0 && elapsed > 300) estimatedPace = (elapsed / total) * 0.9;
+      finish();
+    };
     utterance.onerror = finish;
   }
   window.speechSynthesis.speak(utterance);
