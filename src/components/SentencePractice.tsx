@@ -119,6 +119,8 @@ function speak(text: string, onWord?: (wordIndex: number) => void) {
 export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("learn");
+  // The step the student left to look at the sentence again, so they can go straight back.
+  const [returnTo, setReturnTo] = useState<"build" | "type" | null>(null);
   const [tiles, setTiles] = useState<Tile[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
   const [typed, setTyped] = useState("");
@@ -176,7 +178,23 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
     setTiles(makeTiles(current.english, others));
     setPicked([]);
     setStatus("idle");
+    setReturnTo(null);
     setPhase("build");
+  }
+
+  /** Shows the sentence again; what was chosen or typed so far is kept. */
+  function reviewSentence(from: "build" | "type") {
+    setStatus("idle");
+    setReturnTo(from);
+    setPhase("learn");
+  }
+
+  function resumeStep() {
+    if (!returnTo) return;
+    stopSpeech();
+    setSpokenWord(-1);
+    setPhase(returnTo);
+    setReturnTo(null);
   }
 
   function toggleMuted() {
@@ -259,6 +277,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
     setTyped("");
     setTypedMarks([]);
     setStatus("idle");
+    setReturnTo(null);
     setPhase("type");
   }
 
@@ -283,6 +302,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
     setSpokenWord(-1);
     setStatus("idle");
     setIndex(target);
+    setReturnTo(null);
     setPhase("learn");
   }
 
@@ -410,9 +430,20 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
             >
               {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />} 듣기
             </button>
-            <button type="button" onClick={startBuild} className={cn(bigButton, "bg-primary text-primary-foreground")}>
-              문장 만들어 보기
-            </button>
+            {returnTo ? (
+              <>
+                <button type="button" onClick={resumeStep} className={cn(bigButton, "bg-primary text-primary-foreground")}>
+                  {returnTo === "type" ? "이어서 쓰기" : "이어서 만들기"}
+                </button>
+                <button type="button" onClick={startBuild} className={cn(bigButton, "border-2 border-border bg-card")}>
+                  {returnTo === "type" ? "2단계부터 다시" : "처음부터 다시 만들기"}
+                </button>
+              </>
+            ) : (
+              <button type="button" onClick={startBuild} className={cn(bigButton, "bg-primary text-primary-foreground")}>
+                문장 만들어 보기
+              </button>
+            )}
           </div>
         </div>
       ) : phase === "type" ? (
@@ -520,10 +551,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setStatus("idle");
-                    setPhase("learn");
-                  }}
+                  onClick={() => reviewSentence("type")}
                   className={cn(bigButton, "border-2 border-border bg-card")}
                 >
                   문장 다시 보기
@@ -653,7 +681,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPhase("learn")}
+                  onClick={() => reviewSentence("build")}
                   className={cn(bigButton, "border-2 border-border bg-card")}
                 >
                   문장 다시 보기
