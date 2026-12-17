@@ -10,9 +10,13 @@ import {
   makeTiles,
   moveItem,
   splitSentence,
+  typingFeedback,
   wordIndexAt,
+  wrongPicks,
   type SentenceItem,
   type Tile,
+  type TypedMark,
+  type TypingIssue,
 } from "@/lib/sentence-builder";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +27,32 @@ const bigButton =
   "chunky inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3 font-display text-xl disabled:pointer-events-none disabled:opacity-50";
 
 const MUTE_KEY = "fun-fun-english-muted";
+
+/** What to tell the student about one typed piece that is not right. */
+function typingHint(mark: TypedMark): string | null {
+  switch (mark.issue) {
+    case "firstCapital":
+      return "문장의 첫 글자는 대문자로 써요.";
+    case "capital":
+      return "대문자와 소문자를 다시 확인해요.";
+    case "word":
+      return mark.missing ? "빠진 단어가 있어요." : "이 자리에 맞지 않는 단어예요.";
+    case "spelling":
+      return "철자가 틀렸어요.";
+    case "punctuation":
+      return "마침표(.)나 물음표(?) 같은 문장부호를 확인해요.";
+    default:
+      return null;
+  }
+}
+
+const ISSUE_LABEL: Record<TypingIssue, string> = {
+  firstCapital: "첫 글자 대문자",
+  capital: "대문자",
+  word: "단어",
+  spelling: "철자",
+  punctuation: "문장부호",
+};
 
 /** How long the voice takes per unit of word length when it does not report word positions. */
 let estimatedPace = 1.1;
@@ -93,6 +123,8 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [typed, setTyped] = useState("");
   const [status, setStatus] = useState<Status>("idle");
+  // What was wrong in the last typed answer; stays up while the student fixes it.
+  const [typedMarks, setTypedMarks] = useState<TypedMark[]>([]);
   // Sentence numbers answered correctly, and those answered wrongly at least once.
   const [solved, setSolved] = useState<number[]>([]);
   const [missed, setMissed] = useState<number[]>([]);
@@ -127,6 +159,14 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
   const spokenText = current.english.trim().replace(/\s+/g, " ");
   const pickedTiles = picked.flatMap((id) => tiles.find((t) => t.id === id) ?? []);
   const bank = tiles.filter((t) => !picked.includes(t.id));
+  const pickedWrong =
+    status === "wrong" && phase === "build"
+      ? wrongPicks(pickedTiles.map((t) => t.word), current.english)
+      : [];
+  const typedHints = typedMarks.flatMap((mark) => {
+    const hint = typingHint(mark);
+    return mark.issue && hint ? [{ mark, issue: mark.issue, hint }] : [];
+  });
 
   function startBuild() {
     if (!current) return;
@@ -217,6 +257,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
   function startTyping() {
     stopSpeech();
     setTyped("");
+    setTypedMarks([]);
     setStatus("idle");
     setPhase("type");
   }
@@ -232,6 +273,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
       setSolved((list) => (list.includes(index) ? list : [...list, index]));
       if (canSpeak("sentence", muted)) speak(current.english);
     } else {
+      setTypedMarks(typingFeedback(typed, current.english).marks);
       markWrong();
     }
   }
@@ -422,9 +464,41 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
           <p role="status" className="mt-5 min-h-7 text-lg font-bold">
             {status === "correct" ? <span className="text-success">정답이에요! 멋져요!</span> : null}
             {status === "wrong" ? (
-              <span className="text-destructive">아쉬워요, 철자와 대문자, 마침표·물음표를 다시 살펴볼까요?</span>
+              <span className="text-destructive">아쉬워요, 아래 빨간색 부분을 고쳐 볼까요?</span>
             ) : null}
           </p>
+          {status !== "correct" && typedHints.length > 0 ? (
+            <div aria-label="고칠 곳" className="mb-4 rounded-2xl border-2 border-destructive/30 bg-destructive/5 p-4">
+              <p className="text-sm font-bold text-muted-foreground">방금 쓴 문장</p>
+              <p lang="en" className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-2xl font-extrabold">
+                {typedMarks.map((mark, i) => (
+                  <span
+                    key={i}
+                    className={cn(
+                      mark.issue && "rounded-md bg-destructive/15 px-1 text-destructive underline decoration-2 underline-offset-4",
+                    )}
+                  >
+                    {mark.missing ? "＿" : mark.text}
+                  </span>
+                ))}
+              </p>
+              <ul className="mt-3 space-y-1.5 text-base">
+                {typedHints.map(({ mark, issue, hint }, i) => (
+                  <li key={i} className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-destructive px-2.5 py-0.5 text-sm font-bold text-destructive-foreground">
+                      {ISSUE_LABEL[issue]}
+                    </span>
+                    {mark.missing || issue === "punctuation" ? null : (
+                      <span lang="en" className="font-extrabold text-destructive">
+                        {mark.text}
+                      </span>
+                    )}
+                    <span>{hint}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <div className="mt-3 flex flex-wrap gap-3">
             {status === "correct" ? (
               <button
@@ -494,9 +568,10 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
             {pickedTiles.length === 0 ? (
               <span className="px-2 text-muted-foreground">아래에서 단어를 순서대로 골라 보세요.</span>
             ) : null}
-            {pickedTiles.map((tile) => (
+            {pickedTiles.map((tile, i) => (
               <button
                 key={tile.id}
+                aria-invalid={pickedWrong[i] ? true : undefined}
                 type="button"
                 lang="en"
                 data-tile-id={tile.id}
@@ -509,6 +584,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
                 className={cn(
                   "chunky touch-none select-none rounded-xl border-2 border-foreground/15 bg-secondary px-4 py-2 text-xl font-extrabold text-secondary-foreground",
                   status !== "correct" && "cursor-grab",
+                  pickedWrong[i] && "border-destructive bg-destructive text-destructive-foreground",
                   draggingId === tile.id && "z-10 scale-110 cursor-grabbing border-primary ring-3 ring-ring",
                 )}
               >
@@ -548,7 +624,11 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
           <p role="status" className="mt-5 min-h-7 text-lg font-bold">
             {status === "correct" ? <span className="text-success">정답이에요! 멋져요!</span> : null}
             {status === "wrong" ? (
-              <span className="text-destructive">아쉬워요, 순서를 다시 살펴볼까요?</span>
+              <span className="text-destructive">
+                {pickedWrong.some(Boolean)
+                  ? "아쉬워요, 빨간색 단어를 빼거나 자리를 옮겨 볼까요?"
+                  : "아쉬워요, 단어가 더 필요해요."}
+              </span>
             ) : null}
           </p>
 

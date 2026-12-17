@@ -9,7 +9,9 @@ import {
   moveItem,
   parseBulkLines,
   splitSentence,
+  typingFeedback,
   wordIndexAt,
+  wrongPicks,
 } from "@/lib/sentence-builder";
 
 describe("sentence builder", () => {
@@ -73,5 +75,47 @@ describe("sentence builder", () => {
     expect(canSpeak("word", true)).toBe(true);
     expect(canSpeak("sentence", false)).toBe(true);
     expect(canSpeak("word", false)).toBe(true);
+  });
+
+  it("marks wrongly chosen words: ones not in the sentence or out of order", () => {
+    const sentence = "Where are you from?";
+    expect(wrongPicks(["Where", "are", "very", "you", "from"], sentence)).toEqual([false, false, true, false, false]);
+    expect(wrongPicks(["Where", "you", "from"], sentence)).toEqual([false, false, false]);
+    expect(wrongPicks(["Where", "are", "you", "from"], sentence)).toEqual([false, false, false, false]);
+    const swapped = wrongPicks(["are", "Where", "you", "from"], sentence);
+    expect(swapped.filter(Boolean)).toHaveLength(1);
+    expect(swapped.slice(2)).toEqual([false, false]);
+  });
+
+  it("names the kind of typing mistake", () => {
+    const sentence = "Where are you from?";
+    const issues = (typed: string, answer = sentence) => typingFeedback(typed, answer).issues;
+    expect(issues("Where are you from?")).toEqual([]);
+    expect(issues("where are you from?")).toEqual(["firstCapital"]);
+    expect(issues("Where are you go?")).toEqual(["word"]);
+    expect(issues("Where are you form?")).toEqual(["spelling"]);
+    expect(issues("Where are you from.")).toEqual(["punctuation"]);
+    expect(issues("Where are you from")).toEqual(["punctuation"]);
+    expect(issues("Where are you from ?")).toEqual(["punctuation"]);
+    expect(issues("Where you from?")).toEqual(["word"]);
+    expect(issues("I am from korea.", "I am from Korea.")).toEqual(["capital"]);
+    expect(issues("where are you form")).toEqual(["firstCapital", "spelling", "punctuation"]);
+  });
+
+  it("points at the typed word that holds the mistake", () => {
+    expect(typingFeedback("Where are you form?", "Where are you from?").marks).toEqual([
+      { text: "Where", issue: null, missing: false },
+      { text: "are", issue: null, missing: false },
+      { text: "you", issue: null, missing: false },
+      { text: "form", issue: "spelling", missing: false },
+      { text: "?", issue: null, missing: false },
+    ]);
+    expect(typingFeedback("Where you from", "Where are you from?").marks).toEqual([
+      { text: "Where", issue: null, missing: false },
+      { text: "", issue: "word", missing: true },
+      { text: "you", issue: null, missing: false },
+      { text: "from", issue: null, missing: false },
+      { text: "", issue: "punctuation", missing: true },
+    ]);
   });
 });

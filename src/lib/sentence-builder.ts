@@ -108,3 +108,138 @@ export function moveItem<T>(items: T[], from: number, to: number): T[] {
 export function canSpeak(source: "sentence" | "word", muted: boolean): boolean {
   return source === "word" || !muted;
 }
+
+type Step = { a: number | null; b: number | null };
+
+/**
+ * Lines two lists up at the lowest total cost. `pairCost` prices putting two items
+ * side by side (null: never pair them); an item left without a partner costs 1.
+ */
+function align<A, B>(a: A[], b: B[], pairCost: (x: A, y: B) => number | null): Step[] {
+  const width = b.length + 1;
+  const cost: number[] = [];
+  const at = (i: number, j: number) => cost[i * width + j] ?? Infinity;
+  const pair = (i: number, j: number) => {
+    const x = a[i - 1];
+    const y = b[j - 1];
+    if (x === undefined || y === undefined) return Infinity;
+    return pairCost(x, y) ?? Infinity;
+  };
+  for (let i = 0; i <= a.length; i++) {
+    for (let j = 0; j <= b.length; j++) {
+      if (i === 0 && j === 0) cost.push(0);
+      else cost.push(Math.min(at(i - 1, j) + 1, at(i, j - 1) + 1, at(i - 1, j - 1) + pair(i, j)));
+    }
+  }
+  const steps: Step[] = [];
+  let i = a.length;
+  let j = b.length;
+  while (i > 0 || j > 0) {
+    const here = at(i, j);
+    if (i > 0 && j > 0 && here === at(i - 1, j - 1) + pair(i, j)) {
+      steps.push({ a: --i, b: --j });
+    } else if (i > 0 && here === at(i - 1, j) + 1) {
+      steps.push({ a: --i, b: null });
+    } else {
+      steps.push({ a: null, b: --j });
+    }
+  }
+  return steps.reverse();
+}
+
+/**
+ * For each chosen word, whether it is wrongly chosen: a word that does not belong
+ * to the sentence, or one that breaks the order of the others. Missing words mark nothing.
+ */
+export function wrongPicks(pickedWords: string[], english: string): boolean[] {
+  const wrong = pickedWords.map(() => false);
+  const steps = align(pickedWords, splitSentence(english).words, (x, y) => (x === y ? 0 : null));
+  for (const step of steps) {
+    if (step.a !== null && step.b === null) wrong[step.a] = true;
+  }
+  return wrong;
+}
+
+/** How many single-letter changes (or swaps of neighbours) turn one word into the other. */
+function letterDistance(x: string, y: string): number {
+  const width = y.length + 1;
+  const d: number[] = [];
+  const at = (i: number, j: number) => d[i * width + j] ?? Infinity;
+  for (let i = 0; i <= x.length; i++) {
+    for (let j = 0; j <= y.length; j++) {
+      if (i === 0 || j === 0) {
+        d.push(i + j);
+        continue;
+      }
+      const same = x[i - 1] === y[j - 1];
+      let best = Math.min(at(i - 1, j) + 1, at(i, j - 1) + 1, at(i - 1, j - 1) + (same ? 0 : 1));
+      if (i > 1 && j > 1 && x[i - 1] === y[j - 2] && x[i - 2] === y[j - 1]) {
+        best = Math.min(best, at(i - 2, j - 2) + 1);
+      }
+      d.push(best);
+    }
+  }
+  return at(x.length, y.length);
+}
+
+export type TypingIssue = "firstCapital" | "capital" | "word" | "spelling" | "punctuation";
+/** One piece of the typed sentence; `missing` marks a place where a word or mark was left out. */
+export type TypedMark = { text: string; issue: TypingIssue | null; missing: boolean };
+
+const lettersOnly = (word: string) => word.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** What is wrong between a typed word and the word it should be, or null when identical. */
+function wordIssue(typed: string, answer: string, isFirst: boolean): TypingIssue | null {
+  if (typed === answer) return null;
+  if (typed.toLowerCase() === answer.toLowerCase()) return isFirst ? "firstCapital" : "capital";
+  const a = lettersOnly(typed);
+  const b = lettersOnly(answer);
+  if (a === b) return "punctuation";
+  // A few letters off is a spelling slip; more than that is a different word.
+  return letterDistance(a, b) / Math.max(a.length, b.length) <= 0.4 ? "spelling" : "word";
+}
+
+const ISSUE_COST: Record<TypingIssue, number> = {
+  firstCapital: 0.1,
+  capital: 0.1,
+  punctuation: 0.1,
+  spelling: 0.5,
+  word: 1.2,
+};
+
+/**
+ * Explains a typed sentence that is not exactly right: each typed piece with the
+ * kind of mistake in it, and the kinds found (first capital letter, another
+ * capital letter, a different word, a spelling slip, a punctuation mark).
+ */
+export function typingFeedback(
+  typed: string,
+  english: string,
+): { marks: TypedMark[]; issues: TypingIssue[] } {
+  const mine = splitSentence(normalizeTyped(typed));
+  const answer = splitSentence(normalizeTyped(english));
+  const marks: TypedMark[] = [];
+  const steps = align(mine.words, answer.words, (x, y) => {
+    const issue = wordIssue(x, y, false);
+    return issue ? ISSUE_COST[issue] : 0;
+  });
+  for (const step of steps) {
+    const word = step.a === null ? undefined : mine.words[step.a];
+    const target = step.b === null ? undefined : answer.words[step.b];
+    if (word === undefined) marks.push({ text: "", issue: "word", missing: true });
+    else if (target === undefined) marks.push({ text: word, issue: "word", missing: false });
+    else marks.push({ text: word, issue: wordIssue(word, target, step.b === 0), missing: false });
+  }
+  const correct = isCorrectTyping(typed, english);
+  // A stray space before the ending mark is a punctuation mistake too.
+  const endingWrong = mine.ending !== answer.ending || (!correct && marks.every((m) => !m.issue));
+  if (mine.ending || endingWrong) {
+    marks.push({
+      text: mine.ending,
+      issue: endingWrong ? "punctuation" : null,
+      missing: mine.ending === "",
+    });
+  }
+  const order: TypingIssue[] = ["firstCapital", "capital", "word", "spelling", "punctuation"];
+  return { marks, issues: order.filter((kind) => marks.some((m) => m.issue === kind)) };
+}
