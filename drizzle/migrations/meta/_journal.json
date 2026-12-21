@@ -15,6 +15,13 @@
       "when": 1797320538930,
       "tag": "0001_add_grade_to_units",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797859151120,
+      "tag": "0002_create_dialogues",
+      "breakpoints": true
     }
   ]
 }

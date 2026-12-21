@@ -3,9 +3,41 @@ import { createClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 
-export type UnitSummary = { id: string; title: string; grade: number; sentenceCount: number };
+import type { DialogueLine } from "./sentence-builder";
+
+export type UnitSummary = {
+  id: string;
+  title: string;
+  grade: number;
+  sentenceCount: number;
+  dialogueCount: number;
+};
 export type UnitSentence = { id: string; english: string; korean: string };
-export type UnitDetail = { id: string; title: string; grade: number; sentences: UnitSentence[] };
+export type UnitDialogue = { id: string; title: string; lines: DialogueLine[] };
+export type UnitDetail = {
+  id: string;
+  title: string;
+  grade: number;
+  sentences: UnitSentence[];
+  dialogues: UnitDialogue[];
+};
+
+/** Stored dialogue lines as plain lines; anything malformed is left out. */
+function readLines(value: unknown): DialogueLine[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item: unknown) => {
+    if (typeof item !== "object" || item === null) return [];
+    const { speaker, english, korean } = item as Record<string, unknown>;
+    if (typeof english !== "string" || !english) return [];
+    return [
+      {
+        speaker: typeof speaker === "string" ? speaker : "",
+        english,
+        korean: typeof korean === "string" ? korean : "",
+      },
+    ];
+  });
+}
 
 // Units and sentences are public to read, so reads use the publishable key (RLS applies).
 function publicClient() {
@@ -28,7 +60,7 @@ function publicClient() {
 export async function fetchUnits(grade?: number): Promise<UnitSummary[]> {
   let query = publicClient()
     .from("units")
-    .select("id, title, grade, sentences(count)")
+    .select("id, title, grade, sentences(count), dialogues(count)")
     .order("grade")
     .order("sort_order")
     .order("id");
@@ -40,6 +72,7 @@ export async function fetchUnits(grade?: number): Promise<UnitSummary[]> {
     title: u.title,
     grade: u.grade,
     sentenceCount: u.sentences[0]?.count ?? 0,
+    dialogueCount: u.dialogues[0]?.count ?? 0,
   }));
 }
 
@@ -59,7 +92,18 @@ export async function fetchUnit(id: string): Promise<UnitDetail | null> {
     .order("sort_order")
     .order("id");
   if (sErr) throw new Error(sErr.message);
-  return { ...unit, sentences };
+  const { data: dialogues, error: dErr } = await client
+    .from("dialogues")
+    .select("id, title, lines")
+    .eq("unit_id", id)
+    .order("sort_order")
+    .order("id");
+  if (dErr) throw new Error(dErr.message);
+  return {
+    ...unit,
+    sentences,
+    dialogues: dialogues.map((d) => ({ id: d.id, title: d.title, lines: readLines(d.lines) })),
+  };
 }
 
 // --- Writes: service role, only ever called after the teacher session check. ---
@@ -125,5 +169,29 @@ export async function editSentence(id: string, english: string, korean: string) 
 
 export async function removeSentence(id: string) {
   const { error } = await supabaseAdmin.from("sentences").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function insertDialogue(unitId: string, title: string, lines: DialogueLine[]) {
+  const { data } = await supabaseAdmin
+    .from("dialogues")
+    .select("sort_order")
+    .eq("unit_id", unitId)
+    .order("sort_order", { ascending: false })
+    .limit(1);
+  const sort_order = (data?.[0]?.sort_order ?? 0) + 1;
+  const { error } = await supabaseAdmin
+    .from("dialogues")
+    .insert({ unit_id: unitId, title, lines, sort_order });
+  if (error) throw new Error(error.message);
+}
+
+export async function editDialogue(id: string, title: string, lines: DialogueLine[]) {
+  const { error } = await supabaseAdmin.from("dialogues").update({ title, lines }).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function removeDialogue(id: string) {
+  const { error } = await supabaseAdmin.from("dialogues").delete().eq("id", id);
   if (error) throw new Error(error.message);
 }

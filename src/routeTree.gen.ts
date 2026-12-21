@@ -14,6 +14,7 @@ import { Route as PracticeRouteImport } from './routes/practice'
 import { Route as TeacherRouteImport } from './routes/teacher'
 import { Route as UnitsIndexRouteImport } from './routes/units.index'
 import { Route as UnitsUnitIdRouteImport } from './routes/units.$unitId'
+import { Route as UnitsUnitIdDialoguesRouteImport } from './routes/units.$unitId_.dialogues'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +41,11 @@ const UnitsUnitIdRoute = UnitsUnitIdRouteImport.update({
   path: '/units/$unitId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UnitsUnitIdDialoguesRoute = UnitsUnitIdDialoguesRouteImport.update({
+  id: '/units/$unitId_/dialogues',
+  path: '/units/$unitId/dialogues',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,6 +53,7 @@ export interface FileRoutesByFullPath {
   '/teacher': typeof TeacherRoute
   '/units/$unitId': typeof UnitsUnitIdRoute
   '/units/': typeof UnitsIndexRoute
+  '/units/$unitId/dialogues': typeof UnitsUnitIdDialoguesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +61,7 @@ export interface FileRoutesByTo {
   '/teacher': typeof TeacherRoute
   '/units/$unitId': typeof UnitsUnitIdRoute
   '/units': typeof UnitsIndexRoute
+  '/units/$unitId/dialogues': typeof UnitsUnitIdDialoguesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,13 +70,33 @@ export interface FileRoutesById {
   '/teacher': typeof TeacherRoute
   '/units/$unitId': typeof UnitsUnitIdRoute
   '/units/': typeof UnitsIndexRoute
+  '/units/$unitId_/dialogues': typeof UnitsUnitIdDialoguesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/practice' | '/teacher' | '/units/$unitId' | '/units/'
+  fullPaths:
+    | '/'
+    | '/practice'
+    | '/teacher'
+    | '/units/$unitId'
+    | '/units/'
+    | '/units/$unitId/dialogues'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/practice' | '/teacher' | '/units/$unitId' | '/units'
-  id: '__root__' | '/' | '/practice' | '/teacher' | '/units/$unitId' | '/units/'
+  to:
+    | '/'
+    | '/practice'
+    | '/teacher'
+    | '/units/$unitId'
+    | '/units'
+    | '/units/$unitId/dialogues'
+  id:
+    | '__root__'
+    | '/'
+    | '/practice'
+    | '/teacher'
+    | '/units/$unitId'
+    | '/units/'
+    | '/units/$unitId_/dialogues'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -77,6 +105,7 @@ export interface RootRouteChildren {
   TeacherRoute: typeof TeacherRoute
   UnitsUnitIdRoute: typeof UnitsUnitIdRoute
   UnitsIndexRoute: typeof UnitsIndexRoute
+  UnitsUnitIdDialoguesRoute: typeof UnitsUnitIdDialoguesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -116,6 +145,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UnitsUnitIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/units/$unitId_/dialogues': {
+      id: '/units/$unitId_/dialogues'
+      path: '/units/$unitId/dialogues'
+      fullPath: '/units/$unitId/dialogues'
+      preLoaderRoute: typeof UnitsUnitIdDialoguesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -125,6 +161,7 @@ const rootRouteChildren: RootRouteChildren = {
   TeacherRoute: TeacherRoute,
   UnitsUnitIdRoute: UnitsUnitIdRoute,
   UnitsIndexRoute: UnitsIndexRoute,
+  UnitsUnitIdDialoguesRoute: UnitsUnitIdDialoguesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -5,6 +5,7 @@ import { Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { DialogueEditor } from "@/components/DialogueEditor";
 import { GradePicker } from "@/components/GradePicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -342,6 +343,15 @@ function UnitEditor({
           {parsed.length > 0 ? `${parsed.length}문장 넣기` : "문장 넣기"}
         </Button>
       </form>
+
+      {unit ? (
+        <DialogueEditor
+          unitId={unitId}
+          sentences={unit.sentences}
+          dialogues={unit.dialogues}
+          onChanged={onChanged}
+        />
+      ) : null}
     </section>
   );
 }

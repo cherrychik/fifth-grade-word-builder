@@ -152,12 +152,76 @@ function align<A, B>(a: A[], b: B[], pairCost: (x: A, y: B) => number | null): S
  * to the sentence, or one that breaks the order of the others. Missing words mark nothing.
  */
 export function wrongPicks(pickedWords: string[], english: string): boolean[] {
-  const wrong = pickedWords.map(() => false);
-  const steps = align(pickedWords, splitSentence(english).words, (x, y) => (x === y ? 0 : null));
+  return wrongOrder(pickedWords, splitSentence(english).words);
+}
+
+/** For each chosen item, whether it does not belong to the answer or breaks the order of the others. */
+function wrongOrder(picked: string[], answer: string[]): boolean[] {
+  const wrong = picked.map(() => false);
+  const steps = align(picked, answer, (x, y) => (x === y ? 0 : null));
   for (const step of steps) {
     if (step.a !== null && step.b === null) wrong[step.a] = true;
   }
   return wrong;
+}
+
+/** One line of a dialogue; `speaker` (A, B, a name) and `korean` may be empty. */
+export type DialogueLine = { speaker: string; english: string; korean: string };
+export type DialogueTile = { id: string; line: DialogueLine };
+
+export const MIN_DIALOGUE_LINES = 2;
+export const MAX_DIALOGUE_LINES = 12;
+
+// Two lines with the same speaker and words are the same line, wherever they sit.
+const lineKey = (line: DialogueLine) => `${line.speaker.trim()}\n${line.english.trim()}`;
+
+/** True when the chosen lines, in order, are exactly the dialogue. */
+export function isDialogueInOrder(picked: DialogueLine[], dialogue: DialogueLine[]): boolean {
+  return (
+    picked.length === dialogue.length &&
+    picked.every((line, i) => {
+      const answer = dialogue[i];
+      return answer !== undefined && lineKey(line) === lineKey(answer);
+    })
+  );
+}
+
+/** For each chosen line, whether it breaks the order of the dialogue. Missing lines mark nothing. */
+export function wrongDialogueLines(picked: DialogueLine[], dialogue: DialogueLine[]): boolean[] {
+  return wrongOrder(picked.map(lineKey), dialogue.map(lineKey));
+}
+
+/** The dialogue's lines mixed up; never handed out already in the right order when that can be avoided. */
+export function shuffleDialogue(dialogue: DialogueLine[], rng: () => number = Math.random): DialogueTile[] {
+  const tiles = dialogue.map((line, i) => ({ id: `l${i}`, line }));
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const mixed = shuffle(tiles, rng);
+    if (!isDialogueInOrder(mixed.map((t) => t.line), dialogue)) return mixed;
+  }
+  const [first, ...rest] = tiles;
+  return first ? [...rest, first] : tiles;
+}
+
+/** The speaker a teacher most likely wants on the next line: A and B take turns, as do any two names. */
+export function nextSpeaker(speakers: string[]): string {
+  const last = speakers.at(-1)?.trim();
+  if (last === undefined) return "A";
+  const before = speakers.at(-2)?.trim();
+  if (before !== undefined && before !== last) return before;
+  if (last === "A") return "B";
+  if (last === "B") return "A";
+  return "";
+}
+
+/** The lines worth saving: trimmed, without lines that have no English. */
+export function cleanDialogueLines(lines: DialogueLine[]): DialogueLine[] {
+  return lines
+    .map((line) => ({
+      speaker: line.speaker.trim(),
+      english: line.english.trim().replace(/\s+/g, " "),
+      korean: line.korean.trim(),
+    }))
+    .filter((line) => line.english.length > 0);
 }
 
 /** How many single-letter changes (or swaps of neighbours) turn one word into the other. */

@@ -2,6 +2,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 
 import { SentencePractice } from "@/components/SentencePractice";
+import { UnitTabs } from "@/components/UnitTabs";
 import { isGrade } from "@/lib/grades";
 import { unitQuery } from "@/lib/queries";
 
@@ -69,8 +70,23 @@ function UnitPractice() {
       >
         ← 단원 목록
       </Link>
-      <h1 className="mb-6 mt-2 font-display text-3xl">{unit.title}</h1>
-      <SentencePractice key={unit.id} sentences={unit.sentences} />
+      <h1 className="mb-4 mt-2 font-display text-3xl">{unit.title}</h1>
+      <UnitTabs unitId={unit.id} active="sentences" dialogueCount={unit.dialogues.length} />
+      <SentencePractice
+        key={unit.id}
+        sentences={unit.sentences}
+        doneExtra={
+          unit.dialogues.length > 0 ? (
+            <Link
+              to="/units/$unitId/dialogues"
+              params={{ unitId: unit.id }}
+              className="chunky inline-flex items-center justify-center gap-2 rounded-2xl bg-accent px-6 py-3 font-display text-xl text-accent-foreground"
+            >
+              대화 순서 맞추기
+            </Link>
+          ) : null
+        }
+      />
     </main>
   );
 }

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Check, Keyboard, RotateCcw, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 
 import { Switch } from "@/components/ui/switch";
 import {
@@ -116,7 +116,14 @@ function speak(text: string, onWord?: (wordIndex: number) => void) {
   window.speechSynthesis.speak(utterance);
 }
 
-export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
+export function SentencePractice({
+  sentences,
+  doneExtra,
+}: {
+  sentences: SentenceItem[];
+  /** Shown with the buttons on the result screen, such as a link to the next activity. */
+  doneExtra?: ReactNode;
+}) {
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("learn");
   // The step the student left to look at the sentence again, so they can go straight back.
@@ -340,6 +347,7 @@ export function SentencePractice({ sentences }: { sentences: SentenceItem[] }) {
           <button type="button" onClick={restart} className={cn(bigButton, "bg-primary text-primary-foreground")}>
             <RotateCcw className="size-5" /> 다시 하기
           </button>
+          {doneExtra}
           <Link to="/" className={cn(bigButton, "border-2 border-border bg-card")}>
             처음으로
           </Link>

@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      dialogues: {
+        Row: {
+          created_at: string
+          id: string
+          lines: NonNullable<Json>
+          sort_order: number
+          title: string
+          unit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          lines?: NonNullable<Json>
+          sort_order?: number
+          title?: string
+          unit_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          lines?: NonNullable<Json>
+          sort_order?: number
+          title?: string
+          unit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dialogues_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sentences: {
         Row: {
           created_at: string

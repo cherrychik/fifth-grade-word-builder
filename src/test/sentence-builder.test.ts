@@ -2,15 +2,20 @@ import { describe, expect, it } from "vitest";
 
 import {
   canSpeak,
+  cleanDialogueLines,
   DISTRACTOR_COUNT,
   isCorrectOrder,
   isCorrectTyping,
+  isDialogueInOrder,
   makeTiles,
   moveItem,
+  nextSpeaker,
   parseBulkLines,
+  shuffleDialogue,
   splitSentence,
   typingFeedback,
   wordIndexAt,
+  wrongDialogueLines,
   wrongPicks,
 } from "@/lib/sentence-builder";
 
@@ -117,5 +122,52 @@ describe("sentence builder", () => {
       { text: "from", issue: null, missing: false },
       { text: "", issue: "punctuation", missing: true },
     ]);
+  });
+  const talk = [
+    { speaker: "A", english: "Where are you from?", korean: "" },
+    { speaker: "B", english: "I am from Korea.", korean: "" },
+    { speaker: "A", english: "Nice to meet you.", korean: "" },
+    { speaker: "B", english: "Nice to meet you, too.", korean: "" },
+  ];
+  const at = (...order: number[]) => order.flatMap((i) => talk[i] ?? []);
+
+  it("accepts a dialogue only when every line is in its place", () => {
+    expect(isDialogueInOrder(at(0, 1, 2, 3), talk)).toBe(true);
+    expect(isDialogueInOrder(at(1, 0, 2, 3), talk)).toBe(false);
+    expect(isDialogueInOrder(at(0, 1, 2), talk)).toBe(false);
+  });
+
+  it("marks the dialogue lines that break the order", () => {
+    expect(wrongDialogueLines(at(0, 1, 2, 3), talk)).toEqual([false, false, false, false]);
+    expect(wrongDialogueLines(at(0, 3, 1, 2), talk)).toEqual([false, true, false, false]);
+    expect(wrongDialogueLines(at(0, 1), talk)).toEqual([false, false]);
+  });
+
+  it("mixes up a dialogue so it never starts out already in order", () => {
+    for (let i = 0; i < 30; i++) {
+      const mixed = shuffleDialogue(talk).map((t) => t.line);
+      expect(mixed).toHaveLength(talk.length);
+      for (const line of talk) expect(mixed).toContainEqual(line);
+      expect(isDialogueInOrder(mixed, talk)).toBe(false);
+    }
+    // Even when the mixing keeps handing back the same order.
+    expect(isDialogueInOrder(shuffleDialogue(talk, () => 0.999).map((t) => t.line), talk)).toBe(false);
+  });
+
+  it("suggests speakers taking turns for the next dialogue line", () => {
+    expect(nextSpeaker([])).toBe("A");
+    expect(nextSpeaker(["A"])).toBe("B");
+    expect(nextSpeaker(["A", "B"])).toBe("A");
+    expect(nextSpeaker(["Mina", "Tom"])).toBe("Mina");
+    expect(nextSpeaker([""])).toBe("");
+  });
+
+  it("drops dialogue lines without English and tidies the rest", () => {
+    expect(
+      cleanDialogueLines([
+        { speaker: " A ", english: " Where  are you from? ", korean: " 어디서 왔니? " },
+        { speaker: "B", english: "  ", korean: "뜻만 있음" },
+      ]),
+    ).toEqual([{ speaker: "A", english: "Where are you from?", korean: "어디서 왔니?" }]);
   });
 });

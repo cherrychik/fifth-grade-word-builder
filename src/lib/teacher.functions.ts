@@ -2,10 +2,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { isTeacher, passwordMatches, requireTeacher, setTeacher } from "./teacher.server";
+import { MAX_DIALOGUE_LINES, MIN_DIALOGUE_LINES } from "./sentence-builder";
 import {
+  editDialogue,
   editSentence,
+  insertDialogue,
   insertSentences,
   insertUnit,
+  removeDialogue,
   removeSentence,
   removeUnit,
   renameUnit,
@@ -85,5 +89,35 @@ export const deleteSentence = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireTeacher();
     await removeSentence(data.id);
+    return { ok: true as const };
+  });
+
+const dialogueLines = z
+  .array(z.object({ speaker: z.string().trim().max(20), english, korean }))
+  .min(MIN_DIALOGUE_LINES)
+  .max(MAX_DIALOGUE_LINES);
+const dialogueTitle = z.string().trim().max(100);
+
+export const addDialogue = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ unitId: id, title: dialogueTitle, lines: dialogueLines }).parse(d))
+  .handler(async ({ data }) => {
+    await requireTeacher();
+    await insertDialogue(data.unitId, data.title, data.lines);
+    return { ok: true as const };
+  });
+
+export const updateDialogue = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ id, title: dialogueTitle, lines: dialogueLines }).parse(d))
+  .handler(async ({ data }) => {
+    await requireTeacher();
+    await editDialogue(data.id, data.title, data.lines);
+    return { ok: true as const };
+  });
+
+export const deleteDialogue = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ id }).parse(d))
+  .handler(async ({ data }) => {
+    await requireTeacher();
+    await removeDialogue(data.id);
     return { ok: true as const };
   });

@@ -71,8 +71,15 @@ function Units() {
                 className="chunky grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border-2 border-foreground/15 bg-card p-5"
               >
                 <span className="min-w-0 font-display text-2xl">{unit.title}</span>
-                <span className="shrink-0 rounded-full bg-secondary px-3 py-1 text-sm font-bold text-secondary-foreground">
-                  {unit.sentenceCount}문장
+                <span className="flex shrink-0 flex-col items-end gap-1 text-sm font-bold">
+                  <span className="rounded-full bg-secondary px-3 py-1 text-secondary-foreground">
+                    {unit.sentenceCount}문장
+                  </span>
+                  {unit.dialogueCount > 0 ? (
+                    <span className="rounded-full bg-accent px-3 py-1 text-accent-foreground">
+                      대화 {unit.dialogueCount}
+                    </span>
+                  ) : null}
                 </span>
               </Link>
             </li>
