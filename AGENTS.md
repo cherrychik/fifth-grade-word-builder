@@ -31,8 +31,10 @@ use the editor.
 
 ## Project rules
 
-- Sentence-building rules (splitting, word choices, answer check, teacher bulk parsing) live in `src/lib/sentence-builder.ts` as pure functions with tests in `src/test/`; UI never re-implements them. Why: one tested source for what counts as a correct answer.
+- Sentence-building and dialogue-ordering rules (splitting, choices, answer check, teacher input cleanup) live in `src/lib/sentence-builder.ts` as pure functions with tests in `src/test/`; UI never re-implements them. Why: one tested source for what counts as a correct answer.
 - Word choices are generated in event handlers, never during render. Why: random order during SSR causes hydration mismatches.
 - Built-in grade sentences are a fixed set in `src/lib/general-sentences.ts`, grouped by sentence frame; teacher-entered units and sentences live in the database. Why: only teacher content grows.
-- Units/sentences are public-read; every write goes through a server function in `src/lib/teacher.functions.ts` that calls `requireTeacher()` (encrypted session cookie set after the shared `TEACHER_PASSWORD` check) before using the service-role client. Why: no accounts, so the session check is the only write guard.
+- Units/sentences/dialogues are public-read; every write goes through a server function in `src/lib/teacher.functions.ts` that calls `requireTeacher()` (encrypted session cookie set after the shared `TEACHER_PASSWORD` check) before using the service-role client. Why: no accounts, so the session check is the only write guard.
 - The selected grade is URL search state (`grade`, parsed by `parseGradeSearch`). Why: shareable links and no hydration issues.
+
+- Dialogue problems store ordered line snapshots (speaker, English, Korean) on the unit, not references to editable sentences. Why: teachers can add lines and later sentence edits must not silently change a dialogue answer.
