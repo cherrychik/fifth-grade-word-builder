@@ -3,11 +3,25 @@ import { BookOpen, Sparkles } from "lucide-react";
 
 import { GradePicker } from "@/components/GradePicker";
 import { DEFAULT_GRADE, parseGradeSearch } from "@/lib/grades";
+import { hasTextbookContent } from "@/lib/unit-availability";
+import { listUnits } from "@/lib/units.functions";
 
 // The home route ships no og:image, so serve-time hosting can inject the
 // project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
   validateSearch: parseGradeSearch,
+  loaderDeps: ({ search }) => ({ grade: search.grade ?? DEFAULT_GRADE }),
+  loader: async ({ deps }) => {
+    try {
+      const units = await listUnits({ data: { grade: deps.grade } });
+      return { textbookReady: hasTextbookContent(units) };
+    } catch {
+      // A failed content check must not block the independent grade-level practice.
+      return { textbookReady: null };
+    }
+  },
+  errorComponent: () => <p className="p-8 text-center">첫 화면을 불러오지 못했어요. 새로고침해 주세요.</p>,
+  notFoundComponent: () => <p className="p-8 text-center">페이지를 찾을 수 없어요.</p>,
   head: () => ({
     meta: [
       { title: "Fun Fun English · 문장 만들기 영어 학습" },
@@ -23,6 +37,7 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const grade = Route.useSearch().grade ?? DEFAULT_GRADE;
+  const { textbookReady } = Route.useLoaderData();
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-10 sm:py-16">
@@ -57,7 +72,14 @@ function Index() {
             search={{ grade }}
             className="chunky block rounded-3xl border-2 border-foreground/15 bg-accent p-6 text-accent-foreground"
           >
-            <BookOpen className="size-9" />
+            <div className="flex items-center justify-between gap-3">
+              <BookOpen className="size-9 shrink-0" />
+              {textbookReady === false ? (
+                <span className="rounded-full border border-accent-foreground/20 bg-card px-3 py-1 text-sm font-bold text-foreground">
+                  개발 중
+                </span>
+              ) : null}
+            </div>
             <h3 className="mt-3 font-display text-3xl">단원별 교과서 핵심 표현</h3>
             <p className="mt-2 text-base">선생님이 넣어 둔 {grade}학년 교과서 문장으로 공부해요.</p>
           </Link>
